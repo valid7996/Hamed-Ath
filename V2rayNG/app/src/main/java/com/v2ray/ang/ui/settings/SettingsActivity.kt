@@ -43,6 +43,8 @@ import com.v2ray.ang.handler.MmkvManager.rememberMmkvString
 import com.v2ray.ang.handler.SettingsChangeManager
 import com.v2ray.ang.root.RootManager
 import com.v2ray.ang.ui.base.BaseComponentActivity
+import com.v2ray.ang.ui.perappproxy.PerAppProxyActivity
+import com.v2ray.ang.ui.userasset.UserAssetActivity
 import com.v2ray.ang.ui.compose.AppTopBar
 import com.v2ray.ang.ui.compose.NavigationBarsSpacer
 import com.v2ray.ang.ui.compose.HamedFontScale
@@ -139,6 +141,7 @@ private fun SettingsForm(
     onModeHelpClicked: () -> Unit,
     onSystemVpnSettingsClicked: () -> Unit
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val systemVpnSettingsAvailable by viewModel.systemVpnSettingsAvailable.collectAsStateWithLifecycle()
     val aetherListenPort by viewModel.aetherListenPort.collectAsStateWithLifecycle()
     var uiSettingsExpanded by rememberSaveable { mutableStateOf(true) }
@@ -195,6 +198,10 @@ private fun SettingsForm(
     }
     var uiModeNight by rememberMmkvString(AppConfig.PREF_UI_MODE_NIGHT, "0")
     var hamedButtonPos by rememberMmkvString(AppConfig.PREF_HAMED_BUTTON_POSITION, "middle")
+    var hamedMasqueSni by rememberMmkvString(
+        AppConfig.PREF_AETHER_MASQUE_SNI_OVERRIDE,
+        AppConfig.AETHER_MASQUE_SNI
+    )
     val selectedPalette by ThemeManager.palette.collectAsState()
     val selectedFontScale by ThemeManager.fontScale.collectAsState()
     var dynamicColor by rememberMmkvBool(AppConfig.PREF_DYNAMIC_COLOR, true)
@@ -293,6 +300,28 @@ private fun SettingsForm(
                     title = stringResource(R.string.hamed_settings_tile_layout_title),
                     subtitle = stringResource(R.string.hamed_settings_tile_layout_summary),
                     onClick = { MmkvManager.encodeSettings(AppConfig.PREF_HAMED_TILE_LAYOUT, "") }
+                )
+                // MASQUE over HTTP/2 on IPv4 has www.cloudflare.com blocked, so the handshake name is editable here
+                // and every Aether profile takes it when it connects.
+                SettingsEditItem(
+                    title = stringResource(R.string.aether_lab_masque_sni),
+                    value = hamedMasqueSni,
+                    onValueChanged = {
+                        hamedMasqueSni = it
+                        MmkvManager.encodeSettings(
+                            AppConfig.PREF_AETHER_MASQUE_SNI_OVERRIDE,
+                            it.trim()
+                        )
+                    }
+                )
+                SettingsMenuItem(
+                    title = stringResource(R.string.hamed_settings_per_app),
+                    subtitle = stringResource(R.string.title_pref_per_app_proxy),
+                    onClick = { context.startActivity(Intent(context, PerAppProxyActivity::class.java)) }
+                )
+                SettingsMenuItem(
+                    title = stringResource(R.string.title_user_asset_setting),
+                    onClick = { context.startActivity(Intent(context, UserAssetActivity::class.java)) }
                 )
                 SettingsSwitchItem(
                     title = stringResource(R.string.title_pref_speed_enabled),

@@ -249,9 +249,13 @@ object AppConfig {
 
     /**
      * PattNG: the server name the MASQUE handshakes of the Aether core put in their ClientHello, unless a profile names
-     * another; the core's own default as well. The HTTP host of the CONNECT request stays the core's.
+     * another. The HTTP host of the CONNECT request stays the core's.
+     *
+     * MASQUE over HTTP/2 to the WARP edge has its `www.cloudflare.com` server name blocked on IPv4 (while IPv6 still
+     * answers to every name), so the default is a name that keeps working there; another one is set in Settings, in
+     * the Aether section, or per profile in the Aether editor.
      */
-    const val AETHER_MASQUE_SNI = "www.cloudflare.com"
+    const val AETHER_MASQUE_SNI = "chatgpt.com"
 
     const val WIREGUARD_LOCAL_ADDRESS_V4 = "172.16.0.2/32"
     const val WIREGUARD_LOCAL_ADDRESS_V6 = "2606:4700:110:8f81:d551:a0:532e:a2b3/128"

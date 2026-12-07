@@ -17,12 +17,12 @@ android {
         applicationId = "com.hamed.aether"
         minSdk = 29
         targetSdk = 37
-        versionCode = 763
+        versionCode = 764
         versionName = (project.findProperty("pattngVersion") as? String)
             ?.trim()
             ?.removePrefix("v")
             ?.removePrefix("V")
-            ?.takeIf { it.isNotBlank() } ?: "1.0.5"
+            ?.takeIf { it.isNotBlank() } ?: "1.0.6"
 
         val abiFilterList = (properties["ABI_FILTERS"] as? String)?.split(';')
         splits {

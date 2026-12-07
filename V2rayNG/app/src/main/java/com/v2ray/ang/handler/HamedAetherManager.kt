@@ -7,6 +7,7 @@ import com.v2ray.ang.core.AetherCoreManager
 import com.v2ray.ang.core.AetherExit
 import com.v2ray.ang.core.AetherIdentityManager
 import com.v2ray.ang.core.AetherKeys
+import com.v2ray.ang.core.AetherMasqueSni
 import com.v2ray.ang.core.AetherScanner
 import com.v2ray.ang.dto.ConnectionTestResult
 import com.v2ray.ang.dto.entities.ProfileItem
@@ -119,7 +120,7 @@ object HamedAetherManager {
             serverPort = "2408"
             aetherProtocol = AetherProtocol.MASQUE.type
             aetherTransport = AetherTransport.HTTP2.type
-            aetherMasqueSni = AppConfig.AETHER_MASQUE_SNI
+            aetherMasqueSni = AetherMasqueSni.DEFAULT
             aetherObfuscation = AetherObfuscation.AUTO.type
             aetherIpVersion = AetherIpVersion.V4.type
             aetherPsiphon = AetherPsiphon.OFF.type
@@ -151,7 +152,7 @@ object HamedAetherManager {
                 serverPort = "2408"
                 aetherProtocol = AetherProtocol.MASQUE.type
                 aetherTransport = AetherTransport.HTTP2.type
-                aetherMasqueSni = AppConfig.AETHER_MASQUE_SNI
+                aetherMasqueSni = AetherMasqueSni.DEFAULT
                 aetherObfuscation = AetherObfuscation.AUTO.type
                 aetherIpVersion = AetherIpVersion.V4.type
                 aetherPsiphon = AetherPsiphon.OFF.type
@@ -185,7 +186,12 @@ object HamedAetherManager {
         val finalMask = MmkvManager.decodeSettingsString(AppConfig.PREF_AETHER_FINAL_MASK, "")
         val dialMode = MmkvManager.decodeSettingsString(AppConfig.PREF_AETHER_DIAL_MODE, "")
 
-        val sni = MmkvManager.decodeSettingsString(AppConfig.PREF_AETHER_MASQUE_SNI_OVERRIDE, AppConfig.AETHER_MASQUE_SNI) ?: AppConfig.AETHER_MASQUE_SNI
+        val sni = AetherMasqueSni.resolve(
+            MmkvManager.decodeSettingsString(
+                AppConfig.PREF_AETHER_MASQUE_SNI_OVERRIDE,
+                AppConfig.AETHER_MASQUE_SNI
+            )
+        )
         val fragment = MmkvManager.decodeSettingsBool(AppConfig.PREF_AETHER_FRAGMENT_ENABLED, false)
         val fragmentSize = MmkvManager.decodeSettingsString(AppConfig.PREF_AETHER_FRAGMENT_SIZE_OVERRIDE, "10-30") ?: "10-30"
         val fragmentDelay = MmkvManager.decodeSettingsString(AppConfig.PREF_AETHER_FRAGMENT_DELAY_OVERRIDE, "10-20") ?: "10-20"

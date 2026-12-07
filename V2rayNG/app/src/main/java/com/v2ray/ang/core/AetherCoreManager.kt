@@ -400,7 +400,12 @@ object AetherCoreManager {
                 // The server name the MASQUE handshakes put in their ClientHello, on either carrier and both hops, the
                 // default named as well, so that the command shows what is sent; the HTTP host stays the core's.
                 if (protocol.overMasque) {
-                    addAll(listOf("--masque-sni", settingValue(profile.aetherMasqueSni) ?: AppConfig.AETHER_MASQUE_SNI))
+                    addAll(
+                        listOf(
+                            "--masque-sni",
+                            AetherMasqueSni.resolve(settingValue(profile.aetherMasqueSni)),
+                        )
+                    )
                 }
                 if (protocol.overMasque && transport == AetherTransport.HTTP2) {
                     add("--h2")

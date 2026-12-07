@@ -3,6 +3,7 @@ package com.v2ray.ang.fmt
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.core.AetherCore
 import com.v2ray.ang.core.AetherCoreManager
+import com.v2ray.ang.core.AetherMasqueSni
 import com.v2ray.ang.core.CoreOutboundBuilder
 import com.v2ray.ang.core.TcpUserTimeoutRule
 import com.v2ray.ang.dto.AetherEndpoint
@@ -129,7 +130,8 @@ object AetherFmt : FmtBase() {
         if (protocol.overMasque) {
             query["transport"] = AetherTransport.fromString(config.aetherTransport).type
             // The default needs no word, and a name the core would not take goes nowhere.
-            config.aetherMasqueSni?.trim()?.takeIf { it != AppConfig.AETHER_MASQUE_SNI && isMasqueSni(it) }
+            config.aetherMasqueSni?.trim()
+                ?.takeIf { AetherMasqueSni.resolve(it) != AppConfig.AETHER_MASQUE_SNI && isMasqueSni(it) }
                 ?.let { query["sni"] = it }
             if (config.aetherFragment == true) {
                 query["fragment"] = "1"
@@ -347,7 +349,9 @@ object AetherFmt : FmtBase() {
             AetherPsiphon.fromString(config.aetherPsiphon) != AetherPsiphon.ONLY &&
             AetherTor.fromString(config.aetherTor) != AetherTor.ONLY
         if (inUse && name.isNotEmpty() && !isMasqueSni(name)) return Problem.INVALID_MASQUE_SNI
-        config.aetherMasqueSni = name.takeUnless { it.isEmpty() || it == AppConfig.AETHER_MASQUE_SNI }
+        config.aetherMasqueSni = name.takeUnless {
+            it.isEmpty() || AetherMasqueSni.resolve(it) == AppConfig.AETHER_MASQUE_SNI
+        }
         return null
     }
 

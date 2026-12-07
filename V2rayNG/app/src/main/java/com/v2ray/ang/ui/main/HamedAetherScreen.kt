@@ -442,7 +442,7 @@ fun HamedAetherScreen(
                 elapsedSeconds = elapsedSeconds,
                 selectedPalette = paletteId,
                 onSelectPalette = { ThemeManager.setPalette(it) },
-                onOpenLogcat = { onNavigate(MainDestination.Logcat) },
+                onNavigate = onNavigate,
                 onOpenSettings = { onNavigate(MainDestination.Settings) },
             )
         }
@@ -564,7 +564,7 @@ fun HamedAetherScreen(
 }
 
 /**
- * The top bar: logcat, name and live status, the palette quick switcher and settings.
+ * The top bar: the navigation menu, name and live status, the palette quick switcher and settings.
  */
 @Composable
 fun HamedTopBar(
@@ -575,9 +575,10 @@ fun HamedTopBar(
     elapsedSeconds: Long,
     selectedPalette: HamedPaletteId,
     onSelectPalette: (HamedPaletteId) -> Unit,
-    onOpenLogcat: () -> Unit,
+    onNavigate: (MainDestination) -> Unit,
     onOpenSettings: () -> Unit,
 ) {
+    var menuExpanded by remember { mutableStateOf(false) }
     val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     Surface(
         color = HamedThemeColors.CardBackground,
@@ -592,21 +593,55 @@ fun HamedTopBar(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             // Grid Menu Button (Left)
-            Surface(
-                modifier = Modifier
-                    .size(42.dp)
-                    .clickable { onOpenLogcat() },
-                shape = RoundedCornerShape(12.dp),
-                color = HamedThemeColors.InnerCard,
-                border = BorderStroke(1.dp, HamedThemeColors.Border)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_grid_24dp),
-                        contentDescription = stringResource(R.string.title_logcat),
-                        tint = HamedThemeColors.TextSecondary,
-                        modifier = Modifier.size(20.dp)
-                    )
+            Box {
+                Surface(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clickable { menuExpanded = true },
+                    shape = RoundedCornerShape(12.dp),
+                    color = HamedThemeColors.InnerCard,
+                    border = BorderStroke(1.dp, HamedThemeColors.Border)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_grid_24dp),
+                            contentDescription = stringResource(R.string.title_settings),
+                            tint = HamedThemeColors.TextSecondary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+
+                // The drawer entries the dashboard's own screens keep reachable: subscriptions, per-app proxy,
+                // routing, the asset files, settings, logcat, the update check, backup and about.
+                DropdownMenu(
+                    expanded = menuExpanded,
+                    onDismissRequest = { menuExpanded = false },
+                    modifier = Modifier.background(HamedThemeColors.CardBackground),
+                ) {
+                    drawerItems.forEach { destination ->
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = stringResource(destination.labelRes),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = HamedThemeColors.TextPrimary,
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    painter = painterResource(destination.iconRes),
+                                    contentDescription = null,
+                                    tint = HamedThemeColors.AccentCyan,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            },
+                            onClick = {
+                                menuExpanded = false
+                                onNavigate(destination)
+                            },
+                        )
+                    }
                 }
             }
 

@@ -488,11 +488,11 @@ class ServerUiStateTest {
     }
 
     @Test
-    fun theMasqueServerNameStartsAtWwwCloudflareComAndIsKeptWhateverTheProtocol() {
+    fun theMasqueServerNameStartsAtTheDefaultAndIsKeptWhateverTheProtocol() {
         val profile = ProfileItem.create(EConfigType.AETHER)
         val state = ServerUiState.from(profile)
         // Shown filled in, before anything is set.
-        assertEquals("www.cloudflare.com", state.aetherMasqueSni)
+        assertEquals(AppConfig.AETHER_MASQUE_SNI, state.aetherMasqueSni)
 
         state.aetherMasqueSni = "consumer-masque.cloudflareclient.com"
         for (protocol in AetherProtocol.entries) {
@@ -505,7 +505,7 @@ class ServerUiStateTest {
         // A field left empty is the default again.
         state.aetherMasqueSni = " "
         assertNull(state.toProfileItem(profile).aetherMasqueSni)
-        assertEquals("www.cloudflare.com", ServerUiState.from(state.toProfileItem(profile)).aetherMasqueSni)
+        assertEquals(AppConfig.AETHER_MASQUE_SNI, ServerUiState.from(state.toProfileItem(profile)).aetherMasqueSni)
         // Only an Aether profile carries one.
         val vless = ServerUiState.from(ProfileItem.create(EConfigType.VLESS))
         assertNull(vless.toProfileItem(ProfileItem.create(EConfigType.VLESS)).aetherMasqueSni)
