@@ -158,6 +158,23 @@ jobs:
         cp -r ${{ github.workspace }}/libs-psiphon/. ${{ github.workspace }}/V2rayNG/app/libs/
         cp -r ${{ github.workspace }}/libs-pt/. ${{ github.workspace }}/V2rayNG/app/libs/
 
+    # A cache restored under a stale key, or a gitlink left behind, ships a core without the flags the app
+    # passes; the app then dies with "unknown option" the moment it connects. Compare what was staged with
+    # the revision the submodule names, and stop before an APK is built.
+    - name: Check the staged cores match their submodules
+      run: |
+        set -euo pipefail
+        # The crate's own version, which the binary prints: a submodule checkout carries no tags to describe.
+        AETHER_WANT=$(git -C aether show HEAD:aether/Cargo.toml | sed -n 's/^version = "\(.*\)"$/\1/p' | head -1)
+        for so in ${{ github.workspace }}/V2rayNG/app/libs/*/libaether.so; do
+          AETHER_HAVE=$(grep -a -o 'aether [0-9]\+\.[0-9]\+\.[0-9]\+' "$so" | head -1 | cut -d' ' -f2)
+          echo "$so: $AETHER_HAVE (want $AETHER_WANT)"
+          if [ "$AETHER_HAVE" != "$AETHER_WANT" ]; then
+            echo "::error::libaether.so is $AETHER_HAVE but the aether submodule is $AETHER_WANT"
+            exit 1
+          fi
+        done
+
     # Psiphon's client starts with the newest server list the build could fetch, so a fresh install has
     # servers before it can reach the list on its own; see fetch-psiphon-servers.sh.
     - name: Fetch the Psiphon server list
