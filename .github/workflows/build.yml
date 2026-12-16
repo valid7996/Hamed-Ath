@@ -186,15 +186,21 @@ jobs:
 
     - name: Download Gradle Distribution with Retries
       run: |
+        set -euo pipefail
+        PROP=${{ github.workspace }}/V2rayNG/gradle/wrapper/gradle-wrapper.properties
+        # Take the version from the wrapper itself: a bumped wrapper, as upstream's, would otherwise pin an archive
+        # whose recorded checksum no longer matches, and the wrapper refuses to start.
+        URL=$(sed -n 's/^distributionUrl=//p' "$PROP" | sed 's/\\:/:/g')
+        ARCHIVE=/tmp/$(basename "$URL")
         for i in 1 2 3 4 5; do
-          echo "Attempt $i to download Gradle 9.8.2..."
-          if curl -fSL --retry 3 --connect-timeout 30 -m 180 -o /tmp/gradle-9.8.2-bin.zip https://services.gradle.org/distributions/gradle-9.8.2-bin.zip; then
-            echo "Successfully downloaded Gradle 9.8.2"
+          echo "Attempt $i to download $(basename "$URL")..."
+          if curl -fSL --retry 3 --connect-timeout 30 -m 300 -o "$ARCHIVE" "$URL"; then
+            echo "Successfully downloaded $(basename "$URL")"
             break
           fi
           sleep 3
         done
-        sed -i 's|distributionUrl=.*|distributionUrl=file\:///tmp/gradle-9.8.2-bin.zip|' ${{ github.workspace }}/V2rayNG/gradle/wrapper/gradle-wrapper.properties
+        sed -i "s|^distributionUrl=.*|distributionUrl=file\://$ARCHIVE|" "$PROP"
 
     - name: Setup Keystore
       id: android_keystore
