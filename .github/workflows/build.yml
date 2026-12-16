@@ -12,7 +12,7 @@ on:
       - main
 
 permissions:
-  contents: read
+  contents: write # the build job creates the release the APKs are published to
 
 jobs:
   build:
@@ -49,12 +49,20 @@ jobs:
           --install "ndk;$NDK_VERSION"
         echo "NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> $GITHUB_ENV
 
+    - name: Read the native source revisions
+      id: native-revs
+      run: |
+        # Key the native caches by the submodule commit: a module's .git/HEAD holds a branch name or is invisible to
+        # hashFiles, so keying on it restored a core built from a different revision.
+        echo "aether=$(git -C aether rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+        echo "hevtun=$(git -C hev-socks5-tunnel rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
     - name: Restore cached libhevtun
       id: cache-libhevtun-restore
       uses: actions/cache/restore@v6
       with:
         path: ${{ github.workspace }}/libs
-        key: libhevtun-${{ runner.os }}-${{ env.NDK_HOME }}-${{ hashFiles('.git/modules/hev-socks5-tunnel/HEAD') }}-${{ hashFiles('compile-hevtun.sh') }}
+        key: libhevtun-${{ runner.os }}-${{ env.NDK_HOME }}-${{ steps.native-revs.outputs.hevtun }}-${{ hashFiles('compile-hevtun.sh') }}
 
     - name: Build libhevtun
       if: steps.cache-libhevtun-restore.outputs.cache-hit != 'true'
@@ -66,7 +74,7 @@ jobs:
       uses: actions/cache/save@v6
       with:
         path: ${{ github.workspace }}/libs
-        key: libhevtun-${{ runner.os }}-${{ env.NDK_HOME }}-${{ hashFiles('.git/modules/hev-socks5-tunnel/HEAD') }}-${{ hashFiles('compile-hevtun.sh') }}
+        key: libhevtun-${{ runner.os }}-${{ env.NDK_HOME }}-${{ steps.native-revs.outputs.hevtun }}-${{ hashFiles('compile-hevtun.sh') }}
 
     - name: Install Rust
       id: rust-toolchain
@@ -80,7 +88,7 @@ jobs:
       uses: actions/cache/restore@v6
       with:
         path: ${{ github.workspace }}/libs-aether
-        key: libaether-${{ runner.os }}-${{ env.NDK_HOME }}-${{ steps.rust-toolchain.outputs.cachekey }}-${{ hashFiles('.git/modules/aether/HEAD') }}-${{ hashFiles('compile-aether.sh') }}
+        key: libaether-${{ runner.os }}-${{ env.NDK_HOME }}-${{ steps.rust-toolchain.outputs.cachekey }}-${{ steps.native-revs.outputs.aether }}-${{ hashFiles('compile-aether.sh') }}
 
     - name: Build libaether
       if: steps.cache-libaether-restore.outputs.cache-hit != 'true'
@@ -92,7 +100,7 @@ jobs:
       uses: actions/cache/save@v6
       with:
         path: ${{ github.workspace }}/libs-aether
-        key: libaether-${{ runner.os }}-${{ env.NDK_HOME }}-${{ steps.rust-toolchain.outputs.cachekey }}-${{ hashFiles('.git/modules/aether/HEAD') }}-${{ hashFiles('compile-aether.sh') }}
+        key: libaether-${{ runner.os }}-${{ env.NDK_HOME }}-${{ steps.rust-toolchain.outputs.cachekey }}-${{ steps.native-revs.outputs.aether }}-${{ hashFiles('compile-aether.sh') }}
 
     - name: Install Go
       uses: actions/setup-go@v5
@@ -276,13 +284,16 @@ jobs:
         name: Hamed Aether v1.0.7 (Official Signed Release)
         body: |
           Official Production Release of **Hamed Aether v1.0.7** (Non-Debug, Keystore Signed)
-          - **MASQUE over HTTP/2 (IPv4) fix**:
-            * Cloudflare blocks the `www.cloudflare.com` server name over HTTP/2 on IPv4 (IPv6 still answers every name).
-            * The default MASQUE SNI is now `chatgpt.com`, and a profile or a stored `www.cloudflare.com` keeps working
-              by following the default; the name stays editable in Settings (Aether section) and in the Aether editor.
-          - **Dashboard navigation**:
-            * The top-left button now opens the full drawer menu, so **Per-app proxy**, **Asset files**, Subscriptions,
-              Routing, Logcat, Update check, Backup and About are reachable from the dashboard again.
+          - **Synced with PattNG 2.4.6 (my-releases)**: Aether 2.5.x options (HTTP/3 opener, dialMode presets,
+            MASQUE SNI lists, ECH and Psiphon additions), AndroidLibXrayLite v26.12.15, aether v2.5.2 and
+            hev-socks5-tunnel 2.20.0, the new TV screens, Pashto and pt-PT translations, and the storage and
+            per-app routing fixes of the upstream branch.
+          - **New defaults**:
+            * Protocol **MASQUE**, transport **HTTP/3**.
+            * MASQUE SNI **www.aparat.ir**; the retired defaults (`www.cloudflare.com`, `chatgpt.com`,
+              `www.chess.com`) migrate to it, and the name stays editable in Settings and in the Aether editor.
+            * HTTP/3 opener **STUN**, TLS fingerprint **Chrome**.
+            * The same defaults are written to WARP (WireGuard) profiles and apply to the MASQUE tunnels.
           - Built-in subscriptions kept: **Serverless**, **MITM-DomainFronting** and **RobinHood** (Auto 5-at-a-time real ping),
             with universal **Psiphon** / **Tor** chaining.
           - Version Sync (`v1.0.7`).
