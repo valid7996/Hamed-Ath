@@ -10,7 +10,7 @@ import com.v2ray.ang.handler.HamedDashboardSource
 import com.v2ray.ang.handler.HamedMitmCertGenerator
 import com.v2ray.ang.handler.HamedSubServerSummary
 import com.v2ray.ang.handler.HamedSubscriptionManager
-import com.v2ray.ang.ui.main.HamedChainType
+import com.v2ray.ang.ui.mobile.main.HamedChainType
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse

@@ -9,7 +9,7 @@ import com.v2ray.ang.enums.AetherPsiphon
 import com.v2ray.ang.enums.AetherTor
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.handler.HamedSubscriptionManager
-import com.v2ray.ang.ui.main.HamedChainType
+import com.v2ray.ang.ui.mobile.main.HamedChainType
 import com.v2ray.ang.util.JsonUtil
 import java.io.File
 

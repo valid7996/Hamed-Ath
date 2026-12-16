@@ -15,6 +15,7 @@ import com.v2ray.ang.dto.entities.RulesetItem
 import com.v2ray.ang.enums.BalancerStrategyType
 import com.v2ray.ang.enums.CoreResolvedType
 import com.v2ray.ang.enums.EConfigType
+import com.v2ray.ang.enums.NetworkType
 import com.v2ray.ang.extension.isNotNullEmpty
 import com.v2ray.ang.fmt.CustomOutboundFmt
 import com.v2ray.ang.handler.HamedMitmCertGenerator
@@ -195,7 +196,7 @@ object CoreConfigManager {
             } else if (routeAether && core == null) {
                 val mainProfile = runCatching { MmkvManager.decodeServerConfig(configContext.guid) }.getOrNull()
                 val selection = HamedSubscriptionChain.selectionForProfile(mainProfile)
-                if (selection != null && selection.chain != com.v2ray.ang.ui.main.HamedChainType.DEFAULT) {
+                if (selection != null && selection.chain != com.v2ray.ang.ui.mobile.main.HamedChainType.DEFAULT) {
                     val secondaryPort = AetherCoreManager.secondarySocksPort
                     when (
                         val injected = HamedSubscriptionChain.injectCustomChain(
@@ -610,13 +611,14 @@ object CoreConfigManager {
         AetherDependency.of(resolvedOutbounds).takeUnless { it == AetherDependency.None || it is AetherDependency.Single }
 
     /**
-     * The outbounds of a latency test, without mux. PattNG: and passing every name on as it is, whatever their
-     * profiles set: a test has no DNS, so a name an outbound had Xray look up would be asked of the phone's own
-     * resolver, outside the tunnel the test measures.
+     * The outbounds of a latency test, without mux but over xdrive. PattNG: and passing every name on as it is,
+     * whatever their profiles set: a test has no DNS, so a name an outbound had Xray look up would be asked of the
+     * phone's own resolver, outside the tunnel the test measures.
      */
     internal fun trimOutboundsForSpeedtest(outbounds: List<V2rayConfig.OutboundBean>) {
         outbounds.forEach { outbound ->
-            outbound.mux = null
+            // xdrive outbounds keep their mux: Xray-core refuses to load them without Mux.Cool.
+            if (outbound.streamSettings?.network != NetworkType.XDRIVE.type) outbound.mux = null
             outbound.targetStrategy = null
         }
     }
@@ -1141,10 +1143,15 @@ object CoreConfigManager {
      * proxy instead of leaking to (or being mis-resolved by) the local network resolver.
      * Independent of the local-DNS toggle, which is not exposed for root mode.
      */
-    private fun configureRootModeDns(v2rayConfig: V2rayConfig) {
-        if (!SettingsManager.isRootMode()) return
+    internal fun configureRootModeDns(
+        v2rayConfig: V2rayConfig,
+        rootMode: Boolean = SettingsManager.isRootMode(),
+    ) {
+        if (!rootMode) return
 
-        if (v2rayConfig.routing.rules.none { it.outboundTag == "dns-out" && it.port == "53" }) {
+        if (v2rayConfig.routing.rules.none {
+                it.outboundTag == "dns-out" && it.port == "53" && it.inboundTag?.contains("socks") == true
+            }) {
             v2rayConfig.routing.rules.add(
                 0,
                 V2rayConfig.RoutingBean.RulesBean(
@@ -1332,20 +1339,22 @@ object CoreConfigManager {
         val domesticDns = SettingsManager.getDomesticDnsServers()
 
         val hosts = buildDnsHostsFromRoutingRules(configContext)
-        val validateRegion = MmkvManager.decodeSettingsBool(AppConfig.PREF_DNS_VALIDATE_REGION, true) == true
-        if (validateRegion) {
-            buildDnsValidateRegionFromRoutingRules(
-                configContext = configContext,
-                servers = servers,
-                remoteDns = remoteDns,
-                domesticDns = domesticDns
-            )
-        }
+        // PattNG: off unless turned on. It changes the DNS only once the last two rules give a region, see
+        // CoreConfigContextBuilder.calculateRoutingRegionForDns, which the Iran preset's never do.
+        val validateRegion = MmkvManager.decodeSettingsBool(AppConfig.PREF_DNS_VALIDATE_REGION, false) == true
         buildDnsFromRoutingRules(
             configContext = configContext,
             servers = servers,
             remoteDns = remoteDns,
-            domesticDns = domesticDns
+            domesticDns = domesticDns,
+            excludeRegionDomains = validateRegion,
+        )
+        buildDnsValidateRegionFromRoutingRules(
+            configContext = configContext,
+            servers = servers,
+            remoteDns = remoteDns,
+            domesticDns = domesticDns,
+            validateRegion = validateRegion
         )
 
         remoteDns.forEach { servers.add(it) }
@@ -1396,14 +1405,8 @@ object CoreConfigManager {
     private fun buildDnsHostsFromRoutingRules(configContext: CoreConfigContext): MutableMap<String, Any> {
         val hosts = mutableMapOf<String, Any>()
 
-        val blockDomains = configContext.routingDomainRules
-            .asSequence()
-            .filter { it.outboundTag == AppConfig.TAG_BLOCKED }
-            .flatMap { it.domain.asSequence() }
-            .toList()
-        if (blockDomains.isNotEmpty()) {
-            hosts.putAll(blockDomains.map { it to AppConfig.LOOPBACK })
-        }
+        // PattNG: a domain the routing blocks gets no host, as in PattN: the DNS answers it as any domain no rule names,
+        // and the routing alone blocks it. Upstream points it at 127.0.0.1 here.
 
         hosts[AppConfig.GOOGLEAPIS_CN_DOMAIN] = AppConfig.GOOGLEAPIS_COM_DOMAIN
         hosts[AppConfig.DNS_ALIDNS_DOMAIN] = AppConfig.DNS_ALIDNS_ADDRESSES
@@ -1443,18 +1446,17 @@ object CoreConfigManager {
         servers: ArrayList<Any>,
         remoteDns: List<String>,
         domesticDns: List<String>,
+        validateRegion: Boolean,
     ) {
-        if (configContext.routingRegion.isNullOrBlank()) {
+        if (!validateRegion
+            || configContext.routingRegion.isNullOrBlank()
+        ) {
             return
         }
 
         val region = configContext.routingRegion
 
-        val regionFilter = { domain: String ->
-            domain.startsWith("geosite:")
-                    && (domain.endsWith("-${region}") || domain.endsWith("@${region}"))
-                    || domain == "geosite:${region}"
-        }
+        val regionFilter = buildRegionFilter(configContext)
 
         val geoipRegion = arrayListOf("geoip:${region}")
         val regionDomains = configContext.routingDomainRules
@@ -1494,15 +1496,20 @@ object CoreConfigManager {
         servers: ArrayList<Any>,
         remoteDns: List<String>,
         domesticDns: List<String>,
+        excludeRegionDomains: Boolean,
     ) {
+        val regionFilter = if (excludeRegionDomains) buildRegionFilter(configContext) else { _: String -> false }
+
         configContext.routingDomainRules.forEach { rule ->
             when (rule.outboundTag) {
                 AppConfig.TAG_DIRECT -> {
+                    val domains = rule.domain.filterNot { regionFilter(it) }
+                    if (domains.isEmpty()) return@forEach
                     domesticDns.forEachIndexed { dnsIndex, address ->
                         servers.add(
                             V2rayConfig.DnsBean.ServersBean(
                                 address = address,
-                                domains = rule.domain,
+                                domains = domains,
                                 skipFallback = true,
                                 finalQuery = if (dnsIndex == domesticDns.lastIndex) true else null,
                                 tag = AppConfig.TAG_DOMESTIC_DNS
@@ -1524,6 +1531,17 @@ object CoreConfigManager {
                     }
                 }
             }
+        }
+    }
+
+    private fun buildRegionFilter(configContext: CoreConfigContext): (String) -> Boolean {
+        val region = configContext.routingRegion
+        return if (region.isNullOrBlank()) { _: String ->
+            false
+        } else { domain: String ->
+            domain.startsWith("geosite:")
+                    && (domain.endsWith("-${region}") || domain.endsWith("@${region}"))
+                    || domain == "geosite:${region}"
         }
     }
 

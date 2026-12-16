@@ -9,7 +9,7 @@ import com.v2ray.ang.dto.entities.SubscriptionItem
 import com.v2ray.ang.enums.AetherPsiphon
 import com.v2ray.ang.enums.AetherTor
 import com.v2ray.ang.enums.EConfigType
-import com.v2ray.ang.ui.main.HamedChainType
+import com.v2ray.ang.ui.mobile.main.HamedChainType
 import com.v2ray.ang.util.LogUtil
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

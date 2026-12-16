@@ -15,14 +15,15 @@ import com.v2ray.ang.enums.AetherFingerprint
 import com.v2ray.ang.enums.AetherIpVersion
 import com.v2ray.ang.enums.AetherKeyKind
 import com.v2ray.ang.enums.AetherObfuscation
+import com.v2ray.ang.enums.AetherOpener
 import com.v2ray.ang.enums.AetherProtocol
 import com.v2ray.ang.enums.AetherPsiphon
 import com.v2ray.ang.enums.AetherScanMode
 import com.v2ray.ang.enums.AetherTor
 import com.v2ray.ang.enums.AetherTransport
 import com.v2ray.ang.enums.EConfigType
-import com.v2ray.ang.ui.main.HamedChainType
-import com.v2ray.ang.ui.server.AetherKeysRepository
+import com.v2ray.ang.ui.mobile.main.HamedChainType
+import com.v2ray.ang.vm.AetherKeysRepository
 import com.v2ray.ang.util.LogUtil
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -119,13 +120,14 @@ object HamedAetherManager {
             server = ""
             serverPort = "2408"
             aetherProtocol = AetherProtocol.MASQUE.type
-            aetherTransport = AetherTransport.HTTP2.type
+            aetherTransport = AetherTransport.HTTP3.type
             aetherMasqueSni = AetherMasqueSni.DEFAULT
             aetherObfuscation = AetherObfuscation.AUTO.type
             aetherIpVersion = AetherIpVersion.V4.type
             aetherPsiphon = AetherPsiphon.OFF.type
             aetherTor = AetherTor.OFF.type
-            aetherFingerprint = "chrome"
+            aetherFingerprint = AetherFingerprint.CHROME.type
+            aetherOpener = AetherOpener.STUN.type
             aetherFragment = false
             aetherFragmentSize = null
             aetherFragmentDelay = null
@@ -151,13 +153,14 @@ object HamedAetherManager {
                 server = ""
                 serverPort = "2408"
                 aetherProtocol = AetherProtocol.MASQUE.type
-                aetherTransport = AetherTransport.HTTP2.type
+                aetherTransport = AetherTransport.HTTP3.type
                 aetherMasqueSni = AetherMasqueSni.DEFAULT
                 aetherObfuscation = AetherObfuscation.AUTO.type
                 aetherIpVersion = AetherIpVersion.V4.type
                 aetherPsiphon = AetherPsiphon.OFF.type
                 aetherTor = AetherTor.OFF.type
-                aetherFingerprint = "chrome"
+                aetherFingerprint = AetherFingerprint.CHROME.type
+                aetherOpener = AetherOpener.STUN.type
                 aetherFragment = false
                 aetherFragmentSize = null
                 aetherFragmentDelay = null
@@ -179,7 +182,10 @@ object HamedAetherManager {
      * Applies global Masque and WireGuard settings configured in SettingsActivity to the given profile.
      */
     fun applySettingsToProfile(profile: ProfileItem) {
-        val transport = MmkvManager.decodeSettingsString(AppConfig.PREF_AETHER_TRANSPORT, AetherTransport.HTTP2.type) ?: AetherTransport.HTTP2.type
+        val transport = MmkvManager.decodeSettingsString(AppConfig.PREF_AETHER_TRANSPORT, AetherTransport.HTTP3.type) ?: AetherTransport.HTTP3.type
+        val opener = MmkvManager.decodeSettingsString(AppConfig.PREF_AETHER_OPENER, AetherOpener.STUN.type) ?: AetherOpener.STUN.type
+        // Chrome unless the profile names another; the core's own default, and what the WARP API calls present.
+        val fingerprint = profile.aetherFingerprint ?: AetherFingerprint.CHROME.type
         val scanMode = MmkvManager.decodeSettingsString(AppConfig.PREF_AETHER_SCAN_MODE, "balanced")
             ?: MmkvManager.decodeSettingsString(AppConfig.PREF_AETHER_MASQUE_SCAN_MODE, "balanced") ?: "balanced"
         val obfs = MmkvManager.decodeSettingsString(AppConfig.PREF_AETHER_OBFUSCATION_OVERRIDE, AetherObfuscation.AUTO.type) ?: AetherObfuscation.AUTO.type
@@ -198,6 +204,8 @@ object HamedAetherManager {
         val ech = MmkvManager.decodeSettingsBool(AppConfig.PREF_AETHER_ECH_ENABLED, false)
 
         profile.aetherTransport = transport
+        profile.aetherOpener = opener
+        profile.aetherFingerprint = fingerprint
         profile.aetherScanMode = scanMode
         profile.aetherObfuscation = obfs
         profile.aetherMasqueSni = sni

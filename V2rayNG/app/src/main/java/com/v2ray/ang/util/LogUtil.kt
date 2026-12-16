@@ -41,9 +41,14 @@ object LogUtil {
             if (current != CACHE_UNSET) {
                 current
             } else {
-                parsePriority(MmkvManager.decodeSettingsString(AppConfig.PREF_LOGLEVEL, DEFAULT_LEVEL)).also {
-                    cachedMinPriority = it
+                // The stored level comes from MMKV, which the app opens at start but a plain JVM test never does;
+                // where it is unavailable the default level applies instead of failing the caller.
+                val level = try {
+                    MmkvManager.decodeSettingsString(AppConfig.PREF_LOGLEVEL, DEFAULT_LEVEL)
+                } catch (e: IllegalStateException) {
+                    DEFAULT_LEVEL
                 }
+                parsePriority(level).also { cachedMinPriority = it }
             }
         }
     }

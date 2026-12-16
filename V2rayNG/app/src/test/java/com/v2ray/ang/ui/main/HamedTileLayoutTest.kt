@@ -1,5 +1,8 @@
 package com.v2ray.ang.ui.main
 
+import com.v2ray.ang.ui.mobile.main.HamedTile
+import com.v2ray.ang.ui.mobile.main.HamedTileLayout
+import com.v2ray.ang.ui.mobile.main.formatHamedElapsed
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotEquals
@@ -45,7 +48,15 @@ class HamedTileLayoutTest {
 
         val layout = HamedTileLayout.decode(raw)
 
-        assertEquals(listOf(HamedTile.TOTAL.name, HamedTile.DOWNLOAD.name, HamedTile.UPLOAD.name), layout.order)
+        // Decoding keeps the stored order, drops unknown and duplicate ids, and appends every tile the order
+        // did not name, so that no tile is lost.
+        assertEquals(
+            listOf(HamedTile.TOTAL.name, HamedTile.DOWNLOAD.name, HamedTile.UPLOAD.name) +
+                HamedTile.entries.map { it.name }.filter {
+                    it !in listOf(HamedTile.TOTAL.name, HamedTile.DOWNLOAD.name, HamedTile.UPLOAD.name, HamedTile.FONT.name)
+                },
+            layout.order,
+        )
         assertEquals(listOf(HamedTile.FONT), layout.hiddenTiles())
         assertEquals(
             listOf(
@@ -93,7 +104,8 @@ class HamedTileLayoutTest {
 
         assertTrue(restored.visibleTiles().contains(HamedTile.THEME))
         assertTrue(restored.hiddenTiles().isEmpty())
-        assertEquals(HamedTileLayout.default(), HamedTileLayout.decode(restored.encode()))
+        // Showing appends, so the restored layout keeps that order: the round trip through JSON is what holds.
+        assertEquals(restored, HamedTileLayout.decode(restored.encode()))
     }
 
     @Test
